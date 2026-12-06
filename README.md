@@ -14,7 +14,7 @@ A native Android Spotify client built with Capacitor, Vue 3, and Spotify Web Pla
 
 ## Download APK
 
-[Download Cpotify Debug APK](https://github.com/Acronymuz/Cpotify/releases/download/v0.1.0-debug/Cpotify-debug.apk)
+[Download Cpotify Debug APK](https://github.com/Acronymuz/Cpotify/raw/refs/heads/main/releases/Cpotify-debug.apk)
 
 The debug APK is signed and installable on Android devices with `arm64-v8a`
 or `x86_64` support. SHA-256:
