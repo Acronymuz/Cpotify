@@ -12,10 +12,19 @@ A native Android Spotify client built with Capacitor, Vue 3, and Spotify Web Pla
 - **Offline-first** - Caches artwork and metadata
 - **Modern UI** - Spotify-like dark theme with Vue 3
 
+## Download APK
+
+[Download Cpotify Debug APK](https://github.com/Acronymuz/Cpotify/releases/download/v0.1.0-debug/Cpotify-debug.apk)
+
+The debug APK is signed and installable on Android devices with `arm64-v8a`
+or `x86_64` support. SHA-256:
+`39089129882178D4A7803BE2EDC761AB8475339295D998FCE1E2E52ED10ED6AE`.
+
 ## Prerequisites
 
 - Node.js 18+
-- Android Studio (for native builds)
+- Android Studio with Android NDK `28.2.13676358`
+- Rust stable with `aarch64-linux-android` and `x86_64-linux-android` targets
 - Spotify Developer Account
 
 ## Setup
@@ -52,6 +61,9 @@ npm run dev
 ### 4. Android Build
 
 ```bash
+# Install Rust Android targets once
+rustup target add aarch64-linux-android x86_64-linux-android
+
 # Sync Capacitor
 npm run sync
 
@@ -62,6 +74,10 @@ npm run android
 cd android
 ./gradlew assembleDebug
 ```
+
+The Gradle build compiles `rust/cpotify-core` for `arm64-v8a` and `x86_64`,
+then packages `libcpotify_core.so` into the APK. If Cargo needs a specific
+host toolchain, set `CPOTIFY_RUST_TOOLCHAIN` before running Gradle.
 
 ## Project Structure
 
@@ -107,24 +123,18 @@ spotify-mobile/
 
 ## Ad Skip Implementation
 
-The ad skip feature works by:
+The ad guard is split by responsibility:
 
-1. Monitoring Web Playback SDK `track_window.current_track.type === 'ad'`
-2. When ad detected, immediately calls `player.nextTrack()` 
-3. Skips to next non-ad track in queue
-4. Only works on free tier (Premium users don't get ads)
+1. Rust blocks known ad hosts and ad-serving URL paths.
+2. Rust classifies Spotify player items as ads from their type, URI, provider,
+   or advertiser field.
+3. The injected JavaScript still detects visible ad UI and performs mute,
+   close, skip, and reload actions inside Spotify's WebView.
+4. Java provides the same blocking rules when the native library cannot load.
 
-```typescript
-// In usePlaybackSDK.ts
-function checkForAd(currentTrack, nextTracks) {
-  if (currentTrack?.type === 'ad' && adSkipEnabled.value) {
-    const nextTrack = nextTracks.find(t => t.type !== 'ad')
-    if (nextTrack) {
-      player.value?.nextTrack()
-    }
-  }
-}
-```
+Rust improves deterministic rule handling, but it cannot guarantee that every
+live audio ad is suppressed. A real suppression test requires a free-tier
+Spotify session and an Android device; Premium accounts do not receive ads.
 
 ## Building for Production
 

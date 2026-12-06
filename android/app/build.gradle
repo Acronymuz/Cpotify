@@ -9,6 +9,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        ndkVersion rootProject.ext.ndkVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
@@ -20,6 +21,95 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+}
+
+def rustCrateDir = rootProject.file('../rust/cpotify-core')
+def rustJniOutputDir = layout.buildDirectory.dir('generated/rustJniLibs')
+def rustAndroidApi = rootProject.ext.minSdkVersion.toString()
+def rustTargets = [
+    'arm64-v8a': [
+        triple: 'aarch64-linux-android',
+        clang: "aarch64-linux-android${rustAndroidApi}-clang.cmd"
+    ],
+    'x86_64': [
+        triple: 'x86_64-linux-android',
+        clang: "x86_64-linux-android${rustAndroidApi}-clang.cmd"
+    ]
+]
+def rustAbiTasks = []
+def rustToolchain = providers.environmentVariable('CPOTIFY_RUST_TOOLCHAIN').orNull
+
+rustTargets.each { abi, config ->
+    def target = config.triple
+    def targetEnv = target.replace('-', '_')
+    def linkerEnv = "CARGO_TARGET_${targetEnv.toUpperCase()}_LINKER"
+    def rustTask = tasks.register("buildRustCore${abi.replace('-', '')}", Exec) {
+        group = 'build'
+        description = "Builds the Rust ad guard for $abi"
+        workingDir rustCrateDir
+        inputs.files fileTree(rustCrateDir) { exclude 'target/**' }
+        outputs.file new File(rustCrateDir, "target/$target/release/libcpotify_core.so")
+
+        doFirst {
+            def ndkDir = android.ndkDirectory
+            def prebuiltDir = new File(ndkDir, 'toolchains/llvm/prebuilt')
+            def hostDir = prebuiltDir.listFiles()?.find { it.isDirectory() }
+            if (hostDir == null) {
+                throw new GradleException("Android NDK LLVM toolchain not found: $prebuiltDir")
+            }
+            def toolchainDir = new File(hostDir, 'bin')
+            def linker = new File(toolchainDir, config.clang)
+            if (!linker.isFile()) {
+                linker = new File(toolchainDir, config.clang.replace('.cmd', ''))
+            }
+            if (!linker.isFile()) {
+                throw new GradleException("Android NDK linker not found: $linker")
+            }
+            def archiver = new File(toolchainDir, 'llvm-ar.exe')
+            if (!archiver.isFile()) {
+                archiver = new File(toolchainDir, 'llvm-ar')
+            }
+            if (!archiver.isFile()) {
+                throw new GradleException("Android NDK archiver not found: $archiver")
+            }
+
+            environment linkerEnv, linker.absolutePath
+            environment "CC_$targetEnv", linker.absolutePath
+            environment "AR_$targetEnv", archiver.absolutePath
+
+            def cargoArgs = ['cargo']
+            if (rustToolchain) cargoArgs += "+$rustToolchain"
+            cargoArgs += ['build', '--locked', '--release', '--target', target]
+            commandLine cargoArgs
+        }
+    }
+    rustAbiTasks += rustTask
+}
+
+tasks.register('buildRustCore') {
+    group = 'build'
+    description = 'Builds and packages the Rust ad guard for Android'
+    dependsOn rustAbiTasks
+    doLast {
+        rustTargets.each { abi, config ->
+            copy {
+                from new File(rustCrateDir, "target/${config.triple}/release/libcpotify_core.so")
+                into new File(rustJniOutputDir.get().asFile, abi)
+            }
+        }
+    }
+}
+
+android {
+    sourceSets {
+        main {
+            jniLibs.srcDir rustJniOutputDir
+        }
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn 'buildRustCore'
 }
 
 repositories {

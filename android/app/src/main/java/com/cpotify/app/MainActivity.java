@@ -21,6 +21,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.cpotify.app.myspoti.RustAdGuard;
 import com.cpotify.app.myspoti.WebPlayerHost;
 
 import org.json.JSONArray;
@@ -159,9 +160,14 @@ public class MainActivity extends BridgeActivity implements WebPlayerHost.StateC
                 JSONObject track = state.optJSONObject("track");
                 if (track == null) return;
 
-                String kind = track.optString("kind", "track");
-                handleAdWatchdog(kind);
-                if (!"ad".equals(kind)) {
+                boolean isAd = RustAdGuard.isAdTrack(
+                    track.optString("kind", "track"),
+                    track.optString("uri", ""),
+                    track.optString("advertiser", ""),
+                    track.optString("provider", "")
+                );
+                handleAdWatchdog(isAd);
+                if (!isAd) {
                     String nm = track.optString("name", "");
                     if (!nm.isEmpty()) lastTrackName = nm;
                     cancelAdResumeNotification();
@@ -194,9 +200,9 @@ public class MainActivity extends BridgeActivity implements WebPlayerHost.StateC
         });
     }
 
-    private void handleAdWatchdog(String kind) {
+    private void handleAdWatchdog(boolean isAd) {
         long now = System.currentTimeMillis();
-        if (!"ad".equals(kind)) {
+        if (!isAd) {
             adFirstSeenAt = 0;
             return;
         }

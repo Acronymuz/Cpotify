@@ -1,0 +1,16 @@
+[package]
+name = "cpotify-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[lib]
+name = "cpotify_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+url = "2.5.9"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22.4"

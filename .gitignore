@@ -3,6 +3,7 @@ node_modules/
 www/
 dist/
 build/
+rust/cpotify-core/target/
 .gradle/
 captures/
 .externalNativeBuild/

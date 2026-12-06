@@ -37,6 +37,11 @@ public class AdBlockRulesTest {
     }
 
     @Test
+    public void blocksPercentEncodedAdPath() {
+        assertTrue(AdBlockRules.isBlocked("https://spclient.wg.spotify.com/%61ds/v1/ads"));
+    }
+
+    @Test
     public void blocksSpotifyAudioAdHost() {
         // Break caught: dedicated audio-ad hosts must be blocked.
         assertTrue(AdBlockRules.isBlocked("https://audio-ads.spotify.com/v1/ad"));
